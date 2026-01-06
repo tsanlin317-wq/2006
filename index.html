@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pink Boutique - All-in-One Cloud</title>
+    <style>
+        :root { --pink-bg: #fff0f6; --pink-main: #ff85c0; --pink-dark: #eb2f96; --border-color: #ffd6e7; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--pink-bg); padding: 10px; margin: 0; color: #444; }
+        .greeting { background: linear-gradient(135deg, #ff85c0, #eb2f96); color: white; padding: 15px; border-radius: 15px; text-align: center; margin-bottom: 15px; font-weight: bold; }
+        .card { background: white; padding: 15px; border-radius: 20px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(235,47,150,0.1); border: 1px solid var(--border-color); }
+        h2 { color: var(--pink-dark); text-align: center; font-size: 1.1rem; margin-top: 0; margin-bottom: 15px; }
+        .img-box { border: 2px dashed var(--pink-main); border-radius: 12px; padding: 10px; text-align: center; margin: 10px 0; background: #fff9fb; cursor: pointer; }
+        #previewImg { width: 100%; max-height: 120px; object-fit: contain; display: none; border-radius: 8px; }
+        input { width: 100%; padding: 12px; margin: 5px 0; border-radius: 10px; border: 1px solid var(--border-color); box-sizing: border-box; }
+        .btn-add { width: 100%; padding: 15px; border: none; border-radius: 10px; background: var(--pink-main); color: white; font-weight: bold; cursor: pointer; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background: #fff0f6; color: var(--pink-dark); padding: 10px 5px; font-size: 0.8rem; border: 1px solid var(--border-color); }
+        td { padding: 10px 5px; border: 1px solid var(--border-color); text-align: center; vertical-align: middle; font-size: 0.85rem; }
+        .display-img { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-color); }
+        .btn-sell { background: #3498db; color: white; border: none; padding: 10px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 5px; }
+        .btn-del { background: #ff4d4f; color: white; border: none; padding: 8px; border-radius: 8px; cursor: pointer; }
+        .qty-badge { color: var(--pink-dark); font-weight: bold; font-size: 1.1rem; }
+        
+        .log-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee; }
+        .log-img { width: 45px; height: 45px; border-radius: 6px; object-fit: cover; }
+        .profit { color: green; font-weight: bold; margin-left: auto; }
+        .summary-box { background: #3498db; color: white; padding: 15px; border-radius: 15px; text-align: center; margin-top: 10px; font-weight: bold; }
+        .loader { display:none; text-align:center; padding:10px; color:var(--pink-dark); font-weight:bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="greeting">😊 စနစ်အားလုံး အသင့်ဖြစ်ပါပြီ 🌸</div>
+    <div id="loading" class="loader">⏳ Cloud နှင့် ချိတ်ဆက်နေသည်...</div>
+
+    <div class="card">
+        <h2>🌸 ပစ္စည်းအသစ်ထည့်ရန်</h2>
+        <input type="text" id="itemName" placeholder="အထည်အမည်">
+        <div class="img-box" onclick="document.getElementById('fileIn').click()">
+            <img id="previewImg">
+            <span id="uploadTxt">📸 ပုံရွေးပါ</span>
+            <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="processFile(event)">
+        </div>
+        <div style="display:flex; gap:5px;">
+            <input type="number" id="buyP" placeholder="ဝယ်ဈေး">
+            <input type="number" id="sellP" placeholder="ရောင်းဈေး">
+        </div>
+        <input type="number" id="qty" placeholder="အရေအတွက်">
+        <button class="btn-add" onclick="saveToCloud()">စာရင်းသွင်းမည် ✨</button>
+    </div>
+
+    <div class="card">
+        <h2>📦 လက်ကျန်စာရင်း (Sync)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40%;">ပုံ/အမည်</th>
+                    <th>ကျန်</th>
+                    <th>ရောင်းရန်</th>
+                    <th>ဖျက်</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2 style="color:#3498db">🕒 အရောင်းမှတ်တမ်း</h2>
+        <div id="salesLogs"></div>
+        <div id="monthlyBox" class="summary-box">🗓️ ဤလအတွက် စုစုပေါင်းအမြတ် - 0 Ks</div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzUTRFKOAakTGmLt0iul44vGP4M0W1dyKMtwFiRzvZO3EL234DE0WLaimN-VxP-8Vv95Q/exec";
+    let base64Image = "";
+
+    function processFile(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = 200; canvas.height = img.height * (200/img.width);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    base64Image = canvas.toDataURL('image/jpeg', 0.6);
+                    document.getElementById('previewImg').src = base64Image;
+                    document.getElementById('previewImg').style.display = 'block';
+                    document.getElementById('uploadTxt').style.display = 'none';
+                }
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    async function saveToCloud() {
+        const name = document.getElementById('itemName').value;
+        const buy = document.getElementById('buyP').value;
+        const sell = document.getElementById('sellP').value;
+        const qty = document.getElementById('qty').value;
+        if(!name || !qty) return alert("ဖြည့်ပါ");
+        
+        document.getElementById('loading').style.display = 'block';
+        await fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "add", name, buy, sell, qty, img: base64Image })
+        });
+        location.reload();
+    }
+
+    async function loadData() {
+        document.getElementById('loading').style.display = 'block';
+        const response = await fetch(SCRIPT_URL);
+        const data = await response.json();
+        
+        // Render Inventory
+        const invBody = document.getElementById('inventoryBody');
+        invBody.innerHTML = "";
+        data.inventory.forEach(i => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><img src="${i.img}" class="display-img" onerror="this.src='https://via.placeholder.com/60'"><br><b>${i.name}</b><br><small>ဝယ်: ${parseInt(i.buy).toLocaleString()}</small></td>
+                <td><span class="qty-badge">${i.qty}</span></td>
+                <td><input type="number" id="sq-${i.id}" value="1" style="width:40px;"><button class="btn-sell" onclick="sellItem('${i.id}', ${i.qty}, ${i.buy}, ${i.sell})">ရောင်း</button></td>
+                <td><button class="btn-del" onclick="deleteItem('${i.id}')">🗑️</button></td>
+            `;
+            invBody.appendChild(tr);
+        });
+
+        // Render Logs & Monthly Summary
+        const logBox = document.getElementById('salesLogs');
+        logBox.innerHTML = "";
+        let mProfit = 0;
+        const currentMonth = new Date().getMonth();
+
+        data.logs.reverse().forEach(l => {
+            const logDate = new Date(l.date);
+            if(logDate.getMonth() === currentMonth) mProfit += parseFloat(l.profit);
+
+            const div = document.createElement('div');
+            div.className = "log-item";
+            div.innerHTML = `
+                <img src="${l.img}" class="log-img" onerror="this.src='https://via.placeholder.com/45'">
+                <div><small>${logDate.toLocaleDateString()} ${logDate.getHours()}:${logDate.getMinutes()}</small><br><b>${l.name}</b> (${l.qty} ခု)</div>
+                <div class="profit">+${parseFloat(l.profit).toLocaleString()}</div>
+            `;
+            logBox.appendChild(div);
+        });
+        
+        document.getElementById('monthlyBox').innerText = `🗓️ ဤလအတွက် စုစုပေါင်းအမြတ် - ${mProfit.toLocaleString()} Ks`;
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    async function sellItem(id, curQty, buy, sell) {
+        const sQty = document.getElementById('sq-'+id).value;
+        const newQty = curQty - sQty;
+        if(newQty < 0) return alert("မလောက်ပါ");
+        
+        document.getElementById('loading').style.display = 'block';
+        await fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "sell", id, newQty, sellQty: sQty, profit: (sell-buy)*sQty })
+        });
+        location.reload();
+    }
+
+    async function deleteItem(id) {
+        if(!confirm("ဖျက်မှာလား?")) return;
+        document.getElementById('loading').style.display = 'block';
+        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+        location.reload();
+    }
+
+    loadData();
+</script>
+</body>
+</html>
